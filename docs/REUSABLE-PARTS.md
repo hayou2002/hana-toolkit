@@ -8,6 +8,7 @@
 | --- | --- | --- | --- |
 | JSON Lines 子进程客户端 | `lib/json-worker-client.mjs` | App 不能直接读宿主目录时，把文件扫描和解析放进只读子进程；按 id 分发并发请求，空闲自动退出 | 子进程脚本自己负责业务；`cwd` 默认临时目录，不要继承 App 目录 |
 | JSON Lines 子进程宿主 | `lib/json-worker-host.mjs` | 在子进程里注册 `handle({ action, payload })`，自动处理 JSON 行、错误和响应 id；`stdin` 关闭即退出 | 长任务要自己控制取消；不要在这里写宿主 UI |
+| 卡片中心种子与原生悬停 | `lib/card-center-seed.mjs` | 按宿主真实卡片 id 计算应用栈种子；静止保持锐利，悬停复刻原生 `pj` 位移与旋转 | 只处理卡片中心列表增强；不负责卡片内容与点击行为 |
 | Hana 卡片前端工具 | `ui/hana-card.js` | App 路由请求、忙碌态、横幅、格式化、事件守卫 | 不处理业务模型与具体方案 |
 | 智能补丁 | `patch/index.mjs` | 往 Hana 聊天页插入/移除脚本，按锚点定位并自检 | 只插入，不改宿主文件 |
 | 补丁命令行参数 | `patch/args.mjs` | `--name value`、`--name=value`、声明式布尔开关 | 只做解析，不处理业务默认值 |
@@ -62,6 +63,18 @@
 - 带圆角、阴影的卡片叠层不要用旋转制造随机感。旋转后 `corner-shape:squircle` 的像素边缘在 1.25x / 2x DPR 会毛躁。
 - 用整数像素 `translate` 表达层级，顶层保持居中，底层偏移 3–10px；悬停只改平移。需要随机种子时用稳定 key 的 FNV 哈希。
 - 发布前在 `1.25x` 和 `2x` 设备像素比各截一次边缘图，光看成品的缩略图会漏掉锯齿。
+- 要复刻 Hana 原生应用栈时，静止状态仍用 `rotate:0` + 整数 `translate`；只在 hover 时套原生 `pj` 的旋转与位移。这样既保留原生散开的方向，又不会让静止卡面发虚。
+
+### 卡片中心种子
+
+- 原生应用栈的种子是卡片的 `id`，不是 DOM 上的 `entityId`，也不是完整的 `definitionId`。
+- 内置卡：`definitionId` 去掉 `builtin:` 前缀，例如 `builtin:parallel-chat` → `parallel-chat`。
+- 插件卡：`plugin:<pluginId>:card:<cardId>`。
+- 插件页面/侧栏：`plugin:<pluginId>:<surface>`，`surface` 是 `page` 或 `widget`。必须读
+  `data-card-center-plugin-surface`；`data-card-center-surface` 会把侧栏写成 `card`，
+  用它算出的种子和原生对不上。
+- 同一组卡片按网格顺序取前 3 张；种子只决定位移和旋转，不决定层级。层级始终是
+  第一张最高。
 
 ### 注入版本生效
 
@@ -77,6 +90,7 @@
 - 市场是 `liliMozi/hana-marketplace` 的 `registry.json` + `approvals.json` 审核 PR；不是上传后台，也不要改 `index.v2.json`。
 - App 仓库只保留运行内容和门面资料。测试、审计脚本放到工作区，并在 `.gitignore` 中排除；不要靠打包器事后补救。
 - 首个公开版本从 `0.0.1` 开始。`manifest.json`、`package.json`、页面资源版本号、Release tag 和安装包文件名要统一。
+- 市场只接受三段式语义版本。`0.0.1.5` 这类四段版本本机能装，但市场同步器会拒绝；上架前先改成 `0.0.2` 这类版本并重新打包。
 - Release 附件上传后要重新下载并校验 SHA-256；`push` 或上传成功都不等于远端资产正确。
 - 公开 README/hero 不要使用固定配方数量、具体用户配方或“内置配方包”表述。内容来自用户本机库时，用“本机读取、源文件只读、本地偏好”表达。
 - `pageIcon` 要放在 UI 根目录可解析的位置。配方工坊清单写 `assets/recipe-studio.svg` 时，文件应在 `ui/assets/recipe-studio.svg`。

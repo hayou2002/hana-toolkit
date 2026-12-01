@@ -21,6 +21,7 @@
 | `ui/keyed-list.js` | 按 key 复用列表 DOM，保留 iframe 与节点状态 |
 | `ui/preview-gallery.css` | 通用缩略预览画布：16:10 区域、等比缩放、居中与 fallback |
 | `ui/clean-stack.*` | 干净叠卡：整数像素错位、悬停平移，避免旋转圆角卡片产生毛边 |
+| `lib/card-center-seed.mjs` | 卡片中心原生种子与悬停公式：内置卡、插件卡、插件页/侧栏，静止锐利、悬停按原生散开 |
 | `lib/json-worker-client.mjs` | 复用 JSON Lines 子进程，按 id 分发并发请求 |
 | `lib/json-worker-host.mjs` | 子进程侧 JSON 行协议与错误响应 |
 | `tools/verify-inject.mjs` | 检查注入是否还在，Hana 升级后第一个跑它 |

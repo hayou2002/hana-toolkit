@@ -249,3 +249,44 @@ node tools/pack-app.mjs --app <app-dir> --list --json
 投稿是向 `liliMozi/hana-marketplace` 提 PR，同时改 `registry.json` 与
 `approvals.json`；分支落后会冲突，rebase 后重放两条记录。注意清空分支会让
 GitHub 自动关闭 PR，需要重开。完整步骤见 `docs/MARKET.md`。
+
+## 22. 卡片中心种子要跟宿主 id 一致
+
+卡片收纳第一版按 `entityId` 算堆叠种子，结果卡片组 hover 的方向和 Hana 内置
+应用栈对不上。宿主原生 `pj` 用的是卡片 `id`：
+
+- 内置卡：`definitionId` 去掉 `builtin:`；
+- 插件卡：`plugin:<pluginId>:card:<cardId>`；
+- 插件页/侧栏：`plugin:<pluginId>:<surface>`，surface 是 `page` / `widget`。
+
+最容易错的是插件页：卡面 DOM 的 `data-card-center-surface` 对侧栏也写 `card`，
+必须读 `data-card-center-plugin-surface`。现成实现见
+`lib/card-center-seed.mjs`。
+
+另外，静止状态不要沿用原生旋转。原生栈静止也有小角度，旋转会让 1.25x / 2x
+DPR 下的卡面和圆角边缘发虚；保留整数像素位移，hover 时再套原生旋转公式，
+既保持方向一致，也保持静止锐利。
+
+## 23. 市场上架的三段版本与干净打包目录
+
+市场同步器要求三段式语义版本。卡片收纳已经把 `manifest.json`、`package.json`、
+页面版本号、tag 和附件名统一成 `0.0.1.5`，本地安装正常，但市场校验直接报
+`entry version "0.0.1.5" is not a semantic version`。上架版本改成 `0.0.2`
+后重新打包才通过。
+
+宿主 `extension-pack.mjs` 会递归收目录里的全部文件，不读 `.gitignore`。如果直接
+指向工作仓库，`.git`、`dist`、`test-output` 都会进包。正确做法是先复制运行内容
+（manifest、入口、ui、assets、patch、vendor、sdk 等）到 `<tmp>/<app-id>/`，
+再用官方打包器。
+
+两个自动化细节：
+
+- 本地跑 `extension-market-sync.mjs --check` 要带只读 `GITHUB_TOKEN`，否则容易被
+  GitHub API 限流成 403；check 输出 `index would change` 且无失败项才算通过。
+- 用 REST 创建 Release 时，若 tag 已由 `git push` 推上去，`target_commitish`
+  必须用完整 40 位 commit SHA；短 SHA 会返回 422。
+
+投稿分支不要以旧 fork 的 `main` 为基线。市场条目每天都在追加，这次准备期间
+`registry.json` 就从 108 条涨到 143 条，旧分支上的 PR 直接变成
+`mergeable_state: dirty`。正确做法是每次都 `git fetch upstream main`，在最新
+`registry.json` / `approvals.json` 末尾重放自己的两条记录，再推同一个分支。
