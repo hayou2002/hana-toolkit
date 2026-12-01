@@ -116,3 +116,136 @@ React 重渲染后旧节点被替换，按对象引用记状态会失效（按�
   守护方式，没验证过的平台不要写成「支持」。
 - 路径拼接一律用 `path.join`，不要手写分隔符。
 - 文件名可能含中文，zip 写入时用 UTF-8 标志位（`0x0800`）。
+
+## 11. 只读目录用子进程，不重复扫描
+
+App 不能直接读宿主目录时，交给只读子进程。配方工坊最初每条缩略图都重新扫描整个
+配方库，24 条预览的扫描开销约 10 秒；把目录结果留在子进程内缓存后，后续 24 次
+读取约 50 毫秒。
+
+通用协议在 `lib/json-worker-client.mjs` 和 `lib/json-worker-host.mjs`：
+
+- 每行一个 JSON，客户端按 id 分发；
+- 同一子进程复用到关闭；
+- 请求超时只拒绝当前 Promise，不阻塞其他请求；
+- `readRoots` 会转成 Node 权限模型的 `--allow-fs-read`。
+
+目录扫描、模板解析这类同步工作适合放进子进程。不要把 UI、路由注册或宿主调用放进去。
+
+## 12. 预览列表按 key 复用
+
+每次收藏、整理或改分类都重建整页卡片，会让所有 iframe 重新加载。改用稳定 id 复用
+DOM 后，只更新文字、徽标和顺序。复用函数在 `ui/keyed-list.js`，视觉顺序用 CSS
+`order` 表达，不移动节点。
+
+配套注意：
+
+- 同一预览的并发请求合并成一个 Promise；
+- 详情预览按内容键去重，名称变化但模板未变时不要重载；
+- 缩略图缓存设上限，配方工坊在浏览器侧限制为 48 条；
+- 预取范围从 800px 收到 320px，减少首屏外的无谓 iframe。
+
+## 13. 打包先看清单，再看体积
+
+配方工坊第一次打包把 `.preview-audit` 带进 zip，体积到 275 MB；排除后只有 1.7 MB。
+发布前先跑：
+
+```bash
+node tools/pack-app.mjs --app <app-dir> --list --json
+```
+
+默认排除已加入 `.preview-audit`、`test`、`tests`、`coverage`、`dist`、`release`
+和 `assets/readme`。`scripts/` 仍可能包含运行期脚本，所以不按目录名一刀切。
+
+App 仓库本身也不要放测试和审计脚本。开发脚本留在工作区，仓库只保留运行内容和门面资料。
+
+## 14. 公开版本与门面
+
+- 首个公开版本从 `0.0.1` 开始；清单、包清单、页面资源版本号、Release tag 和 zip 文件名统一。
+- Release 附件上传后重新下载并核对 SHA-256。
+- 公共 README/hero 不写固定配方数量、具体用户配方或“内置配方包”。内容来自用户本机库时，
+  用“本机读取、源文件只读、本地偏好”表达。
+- `pageIcon` 按 UI 根目录解析。清单写 `assets/recipe-studio.svg` 时，文件应放在
+  `ui/assets/recipe-studio.svg`，否则加载器会退回未声明状态。
+
+## 15. 图标不是一个字段
+
+A 区页签和 B 区页面入口使用的是卡片清单里的 `pageIcon`，不是根级 `icon`。
+
+| 图标位置 | 清单字段 | 文件落点 | 说明 |
+| --- | --- | --- | --- |
+| 应用图标 | `icon` | App 根目录的 `assets/` | 安装、扩展中心和应用身份 |
+| A/B 页面图标 | `contributes.cards[].pageIcon` | `ui/assets/` | 顶部页签和左侧页面入口共用同一个图标 |
+| 卡片封面 | `contributes.cards[].face.image` | `ui/assets/` | 卡片中心与封面预览 |
+| 输入栏按钮 | `contributes.ui.inputStatus[].icon` | `ui/assets/` | 输入框旁的状态按钮 |
+
+表情包 App 的 `pageIcon` 指向 `assets/nav-icon.svg`，实际文件在
+`ui/assets/nav-icon.svg`；根级 `icon` 仍是独立的 `assets/icon.png`。
+改 A/B 图标只动 `pageIcon` 和它对应的 `ui/assets` 文件，不要改根级应用图标。
+发布前跑 `node tools/check-app-icons.mjs --app <app-dir>`，逐项确认声明文件存在。
+
+## 16. 宿主列表增强要区分总览页和应用内页
+
+卡片中心这类页面会在同一个网格里切换总览、应用内页和回收站。不要拿当前网格
+重新计算全量导航分组：
+
+- 总览页：用当前的卡片/应用栈映射分组。
+- 应用内页：当前网格只包含这一个应用，不能代表左栏全部应用。保留已有的分组映射，
+  只清理不属于本页的选中态。
+- 宿主重绘左栏时，自定义属性可能丢失；重新应用前先读
+  `data-*-original-label` 和稳定成员 key，避免把 `voice-input` 这类应用原名露出来。
+- 分组视图的返回按钮和页头要从原生节点克隆。原生类名、图标、数量结构一起复用，
+  不要手写近似按钮。
+
+## 17. 叠卡不要旋转高圆角卡片
+
+带 `border-radius` 和 `corner-shape:squircle` 的卡片，在旋转后会出现次像素锯齿：
+1x 看起来还行，1.25x / 2x 的白边会毛躁。用整数像素 `translate` 做层错位，
+顶层保持居中，底层偏移；悬停只平移展开。现成实现见
+`ui/clean-stack.js` + `ui/clean-stack.css`。
+
+## 18. 注入脚本替换后要完全重启 Hana
+
+注入脚本是在 Hana 渲染层启动时加载的。只重开卡片中心或刷新某个内页不会重新执行
+`index.html` 里的新 `<script>`；用户会继续看到旧内存中的界面。发布和自测都按
+「完全退出 Hana → 重新打开」验收。管理卡文案必须写明这一点。
+
+## 19. 发布用工具打包，不手写临时压缩
+
+这次卡片收纳一开始用临时脚本拼 zip，虽然产物可用，但绕过了 `pack-app.mjs`
+的排除清单和干净工作副本检查。下次先跑：
+
+```bash
+node tools/pack-app.mjs --app <app-dir> --list --json
+```
+
+确认没有测试、README 配图、旧 dist、临时脚本后，再正式打包和发 Release。
+
+## 20. 自带 skills/ 会让 Windows 用户永远更新不了
+
+配方工坊 0.0.1 把 `skills/anything-to-recipe/SKILL.md` 放进了 App 包。Hana 加载后
+会为 `apps/<id>/skills` 建立 chokidar 监听；Windows 下这个目录句柄会让
+`rename(apps/<id>, apps/<id>.update-backup-xxx)` 直接报
+`EPERM: operation not permitted`。停用 App 不会释放句柄，`setEnabled(false)`
+之后依然能查到监听。
+
+实测修复方式：
+
+- 从包里去掉 `skills/`，同一版本、同一个 zip，立即安装成功；
+- 技能改发独立 `.skill` 包，App 里只做首次使用提示；
+- 不要试图在 App 启动时把技能写进 `~/.hanako/skills`：沙箱只允许写
+  `app-data/<id>`，而且绕过技能管理器会丢失注册与按 Agent 启用。
+
+详见 `docs/APP-UPDATE-SAFETY.md`。给上游的最小修复是：App 更新重命名前，
+先注销该 App 的技能外部路径并关闭 watcher，装完再挂回来。
+
+## 21. 市场上架用官方打包器，不是本地 zip
+
+市场登记只认宿主 `scripts/extension-pack.mjs` 产出的
+`<kind>-<id>-<version>.zip` 与 `.entry.json`；`approvals.json` 里的 `sha256`
+必须抄 entry 的 `archive.sha256`。本次用 `pack-app.mjs` 打的包名
+（`recipe-studio-0.0.2.zip`）不符合市场命名，只能在本地安装用。
+
+投稿是向 `liliMozi/hana-marketplace` 提 PR，同时改 `registry.json` 与
+`approvals.json`；分支落后会冲突，rebase 后重放两条记录。注意清空分支会让
+GitHub 自动关闭 PR，需要重开。完整步骤见 `docs/MARKET.md`。

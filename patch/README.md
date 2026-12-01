@@ -34,6 +34,9 @@ node tools/hana-patch/inject-script.mjs \
 
 `--remove` 移除注入与脚本文件。结束时向 stdout 打印一行 `PATCH_RESULT {...}`。
 
+脚本入口的参数解析由 `args.mjs` 提供；App 自己的 `apply/status/restore` 子命令
+可以直接复用它，不必再复制一份 `readArgs`。
+
 ## 幂等与安全
 
 - 已注入：只把 `?v=` 推到新版本，避免浏览器继续用缓存里的旧脚本；

@@ -2,7 +2,7 @@
 
 ![HANA 应用工具箱：补丁、卡片样式、打包与自检](assets/readme/hero.svg)
 
-给 Hana v2 扩展复用的组件、样式与经验。第一个使用者是语音输入和语音朗读两个 App，
+给 Hana v2 扩展复用的组件、样式与经验。语音输入、语音朗读、配方工坊和卡片收纳都在使用，
 后面新做的扩展直接从这里的组件起步，不用再从头摸索一遍。
 
 做 Hana 扩展最容易踩的坑是「改宿主代码」：Hana 每次升级都重排 chunk、重命名压缩变量，
@@ -14,12 +14,25 @@
 | 组件 | 用途 |
 | --- | --- |
 | `patch/` | 智能补丁：按锚点找到聊天页，注入/移除扩展脚本，幂等且可校验 |
+| `patch/args.mjs` | 共用命令行参数解析：值参数、`--name=value`、声明式布尔开关 |
 | `ui/hana-card.css` | 管理卡片共用样式：外壳、顶部、区块、开关、字段、按钮 |
 | `ui/hana-card.js` | 管理卡片共用工具：路由请求、忙碌态、横幅提示、格式化 |
+| `ui/detail-layout/` | “详情与布局”设置组件备份：浮窗 / 右侧钉住、宽高、布局示意 |
+| `ui/keyed-list.js` | 按 key 复用列表 DOM，保留 iframe 与节点状态 |
+| `ui/preview-gallery.css` | 通用缩略预览画布：16:10 区域、等比缩放、居中与 fallback |
+| `ui/clean-stack.*` | 干净叠卡：整数像素错位、悬停平移，避免旋转圆角卡片产生毛边 |
+| `lib/json-worker-client.mjs` | 复用 JSON Lines 子进程，按 id 分发并发请求 |
+| `lib/json-worker-host.mjs` | 子进程侧 JSON 行协议与错误响应 |
 | `tools/verify-inject.mjs` | 检查注入是否还在，Hana 升级后第一个跑它 |
-| `tools/probe-renderer.mjs` | 探测渲染器版本、聊天页、可用锚点 |
-| `tools/pack-app.mjs` | 打安装包，长路径与中文文件名更稳，拒绝覆盖已发布包 |
+| `tools/probe-renderer.mjs` | 探测渲染器版本、聊天页、卡片中心入口与可用锚点 |
+| `tools/check-app-icons.mjs` | 检查应用图标、A/B 页面图标、封面与输入栏图标的文件是否存在 |
+| `tools/pack-app.mjs` | 打安装包，排除审计/测试产物，可先 `--list --json` 预检，拒绝覆盖已发布包 |
 | `docs/DEV-NOTES.md` | 开发经验：白屏根因、隔离、发布纪律、排查顺序 |
+| `docs/REUSABLE-PARTS.md` | 复用地图：库、组件、脚本、已验证经验与边界 |
+| `docs/LAYOUT-MODEL.md` | Hana 区域坐标、A1/B1、无限画板与三种推荐承载形式 |
+| `docs/ICON-SLOTS.md` | 应用图标、A/B 页面图标、封面与输入栏图标各自的清单字段 |
+| `docs/APP-UPDATE-SAFETY.md` | 目录锁、技能分发、子进程生命周期与覆盖更新检查 |
+| `docs/MARKET.md` | 官方打包器、`.entry.json` 与市场登记 PR |
 | `ui/DESIGN.md` | 设计规范：色彩、排版、结构、窄画布、反面清单 |
 
 ## 快速上手
@@ -73,6 +86,34 @@ node patch/inject-script.mjs \
 node tools/verify-inject.mjs --check my-app=data-hana-my-app-ui
 ```
 
+**做叠卡**：
+
+```js
+import { bindCleanStack } from "./clean-stack.js";
+
+const dispose = bindCleanStack(
+  document.querySelector(".my-stack"),
+  document.querySelectorAll(".my-stack-layer"),
+  "my-card-group",
+);
+```
+
+**发布前预检包内容**：
+
+```bash
+node tools/pack-app.mjs --app ~/.hanako/apps/my-app --list --json
+```
+
+**先选界面承载形式**：常驻小控制先做 E 区面板；主工作区做 D 区单独页；
+临时任务或多实例对照再做浮窗卡片。区域与选型示例见
+[`docs/LAYOUT-MODEL.md`](docs/LAYOUT-MODEL.md)。
+
+**检查图标槽位**：A/B 页面入口不要改根级应用图标，先跑：
+
+```bash
+node tools/check-app-icons.mjs --app ~/.hanako/apps/my-app
+```
+
 ## 设计原则
 
 **只插入，不改写。** 宿主代码一行不动，补丁出错也只影响自己。
@@ -85,31 +126,48 @@ node tools/verify-inject.mjs --check my-app=data-hana-my-app-ui
 
 **发布不覆盖。** 已存在的同名包就是线上资产，重发请升版本号。
 
+**公共门面只讲共性。** 读取用户本机内容时，不把某个人的数量、配方或素材写进 hero 和 README。
+
 ## 目录
 
 ```
 .
 ├── assets/readme/hero.svg   仓库首页配图
+├── lib/
+│   ├── json-worker-client.mjs
+│   └── json-worker-host.mjs
 ├── patch/
 │   ├── index.mjs            核心：找渲染器、找聊天页、注入/移除
 │   ├── inject-script.mjs    命令行入口
-│   └── test/                9 项单元测试
+│   ├── args.mjs             共用命令行参数解析
+│   └── test/                单元测试
 ├── ui/
 │   ├── hana-card.css        共用样式原语
 │   ├── hana-card.js         共用前端工具
-│   ├── hana-card.test.mjs   9 项单元测试
+│   ├── keyed-list.js        保留 DOM 的列表同步器
+│   ├── preview-gallery.css  缩略预览画布
+│   ├── clean-stack.js       干净叠卡位移与悬停
+│   ├── clean-stack.css      叠卡布局原语
+│   ├── hana-card.test.mjs   单元测试
 │   └── DESIGN.md            设计规范
 ├── tools/
 │   ├── verify-inject.mjs
 │   ├── probe-renderer.mjs
+│   ├── check-app-icons.mjs
 │   └── pack-app.mjs
-└── docs/DEV-NOTES.md        开发经验
+└── docs/
+    ├── DEV-NOTES.md          开发经验
+    ├── REUSABLE-PARTS.md     复用地图
+    ├── LAYOUT-MODEL.md       界面区域与承载形式
+    ├── ICON-SLOTS.md         图标字段与解析根
+    ├── APP-UPDATE-SAFETY.md  App 更新安全
+    └── MARKET.md             市场上架流程
 ```
 
 ## 测试
 
 ```bash
-node --test patch/test/*.test.mjs ui/hana-card.test.mjs
+node --test lib/*.test.mjs patch/test/*.test.mjs ui/*.test.mjs tools/*.test.mjs
 ```
 
 ## 许可

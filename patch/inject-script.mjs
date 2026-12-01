@@ -15,21 +15,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { applyInjection, removeInjection, resolveHanaHome } from "./index.mjs";
-
-function readArgs(argv) {
-  const args = {};
-  for (let index = 0; index < argv.length; index += 1) {
-    const key = argv[index];
-    if (!key.startsWith("--")) continue;
-    if (key === "--remove") {
-      args.remove = true;
-      continue;
-    }
-    args[key.slice(2)] = argv[index + 1];
-    index += 1;
-  }
-  return args;
-}
+import { parseArgs } from "./args.mjs";
 
 function emit(result) {
   process.stdout.write(`PATCH_RESULT ${JSON.stringify(result)}\n`);
@@ -55,7 +41,7 @@ function writeState(statePath, value) {
 }
 
 function main() {
-  const args = readArgs(process.argv.slice(2));
+  const args = parseArgs(process.argv.slice(2), { booleans: ["remove", "help"] });
   const appDir = args.app ? path.resolve(args.app) : "";
   const sourceRel = args.source || "";
   const scriptName = args["script-name"] || "";

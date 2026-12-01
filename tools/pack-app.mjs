@@ -7,9 +7,11 @@
  *
  * 用法：
  *   node pack-app.mjs --app <app-dir> --out <out-dir> [--force]
+ *   node pack-app.mjs --app <app-dir> --list [--json]
  *
  * 默认排除：.git / node_modules / work / outputs / _temp / tests / docs /
- * assets/readme / *.log / *.tmp / *.bak / .gitignore
+ * test / .preview-audit / coverage / dist / release / assets/readme /
+ * *.log / *.tmp / *.bak / .gitignore
  * 需要保留 node_modules 时加：--keep-node-modules service
  */
 
@@ -24,8 +26,16 @@ const EXCLUDE_DIRS = new Set([
   "work",
   "outputs",
   "_temp",
+  "test",
   "tests",
   "docs",
+  ".preview-audit",
+  "coverage",
+  "dist",
+  "release",
+  ".release",
+  ".cache",
+  ".nyc_output",
 ]);
 const EXCLUDE_DIR_RELS = new Set(["assets/readme", "patch/hana-asar-work"]);
 const EXCLUDE_FILE_RE = /\.(log|tmp|bak)$|\.share-backup-|\.part$/i;
@@ -50,14 +60,25 @@ function crc32(buffer) {
 }
 
 function parseArgs(argv) {
-  const args = { app: null, out: null, force: false, keepModules: new Set(), quiet: false };
+  const args = {
+    app: null,
+    out: null,
+    force: false,
+    list: false,
+    json: false,
+    keepModules: new Set(),
+    quiet: false,
+  };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--app") args.app = argv[++i];
     else if (arg === "--out") args.out = argv[++i];
     else if (arg === "--force") args.force = true;
+    else if (arg === "--list") args.list = true;
+    else if (arg === "--json") args.json = true;
     else if (arg === "--quiet") args.quiet = true;
     else if (arg === "--keep-node-modules") args.keepModules.add(argv[++i]);
+    else if (arg === "--help" || arg === "-h") args.help = true;
   }
   return args;
 }
@@ -147,8 +168,11 @@ function buildZip(entries) {
 
 function main() {
   const args = parseArgs(process.argv.slice(2));
-  if (!args.app || !args.out) {
-    console.error("用法：node pack-app.mjs --app <app-dir> --out <out-dir> [--force]");
+  if (args.help || !args.app || (!args.out && !args.list)) {
+    console.error(
+      "用法：node pack-app.mjs --app <app-dir> --out <out-dir> [--force]\n" +
+        "      node pack-app.mjs --app <app-dir> --list [--json]",
+    );
     return 2;
   }
   const appDir = path.resolve(args.app);
@@ -159,6 +183,13 @@ function main() {
   }
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
   const appId = manifest.id || path.basename(appDir);
+
+  if (fs.existsSync(path.join(appDir, "skills"))) {
+    console.error(
+      "警告：App 目录含 skills/。Windows 下宿主会监听该目录，升级时目录改名报 EPERM，" +
+        "停用 App 也不会释放。技能请拆成独立技能包；详见 docs/APP-UPDATE-SAFETY.md。",
+    );
+  }
 
   // 仓库工作副本必须干净，否则打出来的包和仓库对不上。
   if (fs.existsSync(path.join(appDir, ".git"))) {
@@ -175,6 +206,21 @@ function main() {
   if (!files.some((file) => file.rel === "manifest.json")) {
     console.error("打包内容缺少根目录 manifest.json");
     return 1;
+  }
+
+  if (args.list) {
+    if (args.json) {
+      console.log(JSON.stringify({
+        appId,
+        name: manifest.name || appId,
+        version: manifest.version,
+        count: files.length,
+        files: files.map((file) => file.rel),
+      }, null, 2));
+    } else {
+      for (const file of files) console.log(file.rel);
+    }
+    return 0;
   }
 
   const outDir = path.resolve(args.out);

@@ -5,7 +5,7 @@
  * 回答三个问题：
  *   1. 现在用的是哪个渲染器版本？
  *   2. 哪个 HTML 是聊天页（按锚点判断，不看文件名）？
- *   3. 这些页面里有哪些可挂载的稳定锚点（顶栏、消息操作行、输入区）？
+ *   3. 这些页面里有哪些可挂载的稳定锚点（聊天页与卡片中心）？
  *
  * 用法：
  *   node probe-renderer.mjs [--home ~/.hanako] [--json]
@@ -25,6 +25,12 @@ const ANCHORS = [
   ["用户气泡", "data-user-bubble"],
   ["输入编辑器类名", "_composer-editor_"],
   ["助手正文类名", "assistantReading"],
+  ["卡片中心根", "data-card-center-grid"],
+  ["卡片中心分类导航", "data-card-center-manager-nav"],
+  ["卡片中心总览页头", "data-card-center-overview-header"],
+  ["卡片中心应用页头", "data-card-center-app-header"],
+  ["卡片中心应用返回", "data-card-center-app-back"],
+  ["卡片中心应用栈", "data-card-center-app-stack"],
 ];
 
 function parseArgs(argv) {

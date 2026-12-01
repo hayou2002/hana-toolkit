@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-label="HANA 应用工具箱：补丁、卡片样式、打包与自检">
+  <title>HANA 应用工具箱：补丁、卡片样式、打包与自检</title>
   <rect width="1200" height="420" fill="#f7f4ee"/>
 
   <!-- 左侧：标题区 -->
@@ -10,12 +11,12 @@
     <line x1="72" y1="262" x2="620" y2="262" stroke="#e0d9cb" stroke-width="1"/>
 
     <g font-size="15" fill="#292823">
-      <text x="72" y="300" font-weight="600">4</text>
-      <text x="72" y="322" font-size="12.5" fill="#7b766b">个可复用组件</text>
-      <text x="230" y="300" font-weight="600">18</text>
-      <text x="230" y="322" font-size="12.5" fill="#7b766b">项单元测试</text>
-      <text x="360" y="300" font-weight="600">0</text>
-      <text x="360" y="322" font-size="12.5" fill="#7b766b">行宿主改动</text>
+      <text x="72" y="300" font-size="15" font-weight="600">只插入</text>
+      <text x="72" y="322" font-size="12.5" fill="#7b766b">不改宿主文件</text>
+      <text x="230" y="300" font-size="15" font-weight="600">按锚点</text>
+      <text x="230" y="322" font-size="12.5" fill="#7b766b">不认文件名</text>
+      <text x="360" y="300" font-size="15" font-weight="600">一套</text>
+      <text x="360" y="322" font-size="12.5" fill="#7b766b">复用组件</text>
     </g>
 
     <g font-family="'Cascadia Mono', 'SF Mono', Consolas, monospace" font-size="12" fill="#8a857a">
