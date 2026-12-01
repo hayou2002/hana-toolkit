@@ -34,6 +34,7 @@
 | `docs/ICON-SLOTS.md` | 应用图标、A/B 页面图标、封面与输入栏图标各自的清单字段 |
 | `docs/APP-UPDATE-SAFETY.md` | 目录锁、技能分发、子进程生命周期与覆盖更新检查 |
 | `docs/MARKET.md` | 官方打包器、`.entry.json` 与市场登记 PR |
+| `docs/HARVEST.md` | 每轮开发结束的回沉清单：盘点、泛化、落位、记账 |
 | `ui/DESIGN.md` | 设计规范：色彩、排版、结构、窄画布、反面清单 |
 
 ## 快速上手
@@ -162,7 +163,8 @@ node tools/check-app-icons.mjs --app ~/.hanako/apps/my-app
     ├── LAYOUT-MODEL.md       界面区域与承载形式
     ├── ICON-SLOTS.md         图标字段与解析根
     ├── APP-UPDATE-SAFETY.md  App 更新安全
-    └── MARKET.md             市场上架流程
+    ├── MARKET.md             市场上架流程
+    └── HARVEST.md            开发后回沉清单
 ```
 
 ## 测试
