@@ -19,7 +19,7 @@
 | `patch/version.mjs` | 用脚本内容哈希生成 `?v=`，改脚本不用再手改版本号 |
 | `patch/args.mjs` | 共用命令行参数解析：值参数、`--name=value`、声明式布尔开关 |
 | `ui/hana-card.css` | 管理卡片共用样式：外壳、顶部、区块、开关、字段、按钮 |
-| `ui/hana-card.js` | 管理卡片共用工具：路由请求、忙碌态、横幅提示、格式化 |
+| `ui/hana-card.js` | 管理卡片共用工具：路由请求、忙碌态、横幅提示、格式化、两次点击确认 |
 | `ui/detail-layout/` | “详情与布局”设置组件备份：浮窗 / 右侧钉住、宽高、布局示意 |
 | `ui/keyed-list.js` | 按 key 复用列表 DOM，保留 iframe 与节点状态 |
 | `ui/preview-gallery.css` | 通用缩略预览画布：16:10 区域、等比缩放、居中与 fallback |
@@ -27,12 +27,14 @@
 | `lib/card-center-seed.mjs` | 卡片中心原生种子与悬停公式：内置卡、插件卡、插件页/侧栏，静止锐利、悬停按原生散开 |
 | `lib/json-worker-client.mjs` | 复用 JSON Lines 子进程，按 id 分发并发请求 |
 | `lib/json-worker-host.mjs` | 子进程侧 JSON 行协议与错误响应 |
+| `lib/merge-by-id.mjs` | 旧 state 按 id 合并列表，删除必须显式传 `removeId` |
 | `tools/verify-inject.mjs` | 检查注入是否还在，Hana 升级后第一个跑它 |
 | `tools/probe-renderer.mjs` | 探测渲染器版本、聊天页、卡片中心入口与可用锚点 |
 | `tools/check-app-icons.mjs` | 检查应用图标、A/B 页面图标、封面与输入栏图标的文件是否存在 |
 | `tools/pack-app.mjs` | 打安装包，排除审计/测试产物，可先 `--list --json` 预检，拒绝覆盖已发布包 |
 | `docs/DEV-NOTES.md` | 开发经验：白屏根因、隔离、发布纪律、排查顺序 |
 | `docs/SMART-PATCH.md` | 输入框按钮补丁的设计、角色判断、模式同步、诊断与迁移清单 |
+| `docs/STREAMING-TTS.md` | 流式 TTS 边界：供应商支持流式 ≠ Hana 通话列表可用 |
 | `docs/REUSABLE-PARTS.md` | 复用地图：库、组件、脚本、已验证经验与边界 |
 | `docs/LAYOUT-MODEL.md` | Hana 区域坐标、A1/B1、无限画板与三种推荐承载形式 |
 | `docs/ICON-SLOTS.md` | 应用图标、A/B 页面图标、封面与输入栏图标各自的清单字段 |

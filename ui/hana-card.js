@@ -197,3 +197,50 @@ export function createCardKit({ route, hana = null, errorText = "无法连接到
     guard,
   };
 }
+
+/**
+ * 卡片沙箱会拦截 window.confirm / prompt，破坏性操作用两次点击确认。
+ * 返回 arm/disarm，调用方切换选中项时可主动复位。
+ */
+export function createArmedAction(
+  button,
+  {
+    idleLabel,
+    armedLabel = "确认删除",
+    timeoutMs = 8000,
+    onArm,
+    onConfirm,
+  } = {},
+) {
+  if (!button) return { arm() {}, disarm() {} };
+  const idle = idleLabel ?? button.textContent ?? "";
+  let timer = null;
+
+  function disarm() {
+    clearTimeout(timer);
+    timer = null;
+    button.dataset.armed = "";
+    button.textContent = idle;
+    button.classList?.remove("is-armed");
+  }
+
+  function arm() {
+    disarm();
+    button.dataset.armed = "1";
+    button.textContent = armedLabel;
+    button.classList?.add("is-armed");
+    timer = setTimeout(disarm, timeoutMs);
+    onArm?.();
+  }
+
+  button.addEventListener("click", () => {
+    if (button.dataset.armed === "1") {
+      disarm();
+      onConfirm?.();
+      return;
+    }
+    arm();
+  });
+
+  return { arm, disarm };
+}

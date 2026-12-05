@@ -8,8 +8,9 @@
 | --- | --- | --- | --- |
 | JSON Lines 子进程客户端 | `lib/json-worker-client.mjs` | App 不能直接读宿主目录时，把文件扫描和解析放进只读子进程；按 id 分发并发请求，空闲自动退出 | 子进程脚本自己负责业务；`cwd` 默认临时目录，不要继承 App 目录 |
 | JSON Lines 子进程宿主 | `lib/json-worker-host.mjs` | 在子进程里注册 `handle({ action, payload })`，自动处理 JSON 行、错误和响应 id；`stdin` 关闭即退出 | 长任务要自己控制取消；不要在这里写宿主 UI |
+| 按 id 合并列表 | `lib/merge-by-id.mjs` | 长期打开的卡片保存旧 state 时，按 id 合并而不是整表覆盖；删除必须显式传 `removeId` | 只处理带稳定 `id` 的对象数组；顺序沿用当前列表，新条目追加在后 |
 | 卡片中心种子与原生悬停 | `lib/card-center-seed.mjs` | 按宿主真实卡片 id 计算应用栈种子；静止保持锐利，悬停复刻原生 `pj` 位移与旋转 | 只处理卡片中心列表增强；不负责卡片内容与点击行为 |
-| Hana 卡片前端工具 | `ui/hana-card.js` | App 路由请求、忙碌态、横幅、格式化、事件守卫 | 不处理业务模型与具体方案 |
+| Hana 卡片前端工具 | `ui/hana-card.js` | App 路由请求、忙碌态、横幅、格式化、事件守卫、两次点击确认 | 不处理业务模型与具体方案 |
 | 智能补丁 | `patch/index.mjs` | 往 Hana 聊天页插入/移除脚本，按锚点定位并自检 | 只插入，不改宿主文件 |
 | 智能补丁运行时 | `patch/smart-patch.js` | 输入框旁按钮挂载、原生按钮角色识别、模式切换、`status()` 自诊断 | 只处理 composer/action button；录音、转写、请求留给 App |
 | 注入版本 | `patch/version.mjs` | 用脚本内容哈希生成 `?v=`，内容变了才换缓存 | 只生成版本字符串，不负责写文件 |
@@ -28,6 +29,7 @@
 | 图标字段对照 | `docs/ICON-SLOTS.md` | 区分应用图标、A/B 页面图标、封面与输入栏图标 | A/B 共用 `pageIcon`，不能各设一张 |
 | App 更新安全 | `docs/APP-UPDATE-SAFETY.md` | 自带 `skills/` 锁目录、子进程生命周期、覆盖更新检查清单 | 不是打包器；它解释为什么要这样打包 |
 | 市场上架 | `docs/MARKET.md` | 官方 `extension-pack.mjs`、`.entry.json`、registry/approvals PR | 登记制，不接收源码上传 |
+| 流式 TTS 边界 | `docs/STREAMING-TTS.md` | 区分「供应商支持流式」与「Hana 通话列表可用」；App 模型不会进通话流式列表 | 不是协议桥；只说明宿主过滤与产品表述边界 |
 | 输入框按钮补丁设计 | `docs/SMART-PATCH.md` | 角色分类、模式同步、自诊断、迁移与真机验收 | 只覆盖 composer/action button，不替代 App 业务设计 |
 | 开发后回沉 | `docs/HARVEST.md` | 每轮开发结束把经验、脚本、组件收回工具箱的检查清单 | 只收跨 App 可复用项，一次性业务留在 App |
 

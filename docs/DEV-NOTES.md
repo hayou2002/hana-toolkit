@@ -383,3 +383,29 @@ DPR 下的卡面和圆角边缘发虚；保留整数像素位移，hover 时再�
 本地服务实现 `/v1/realtime?intent=transcription`，把 24kHz PCM 重采样到
 16kHz 后转给豆包 `/stream`。流式下拉框出现不代表链路通，必须再用真实
 WebSocket 探针检查 `session.updated → completed`。
+
+## 26. 卡片沙箱不弹原生 confirm / prompt
+
+语音朗读的「删除方案」第一版调用 `window.confirm`，在 Hana 卡片里点击没有任何反应：
+沙箱拦截了原生对话框，函数直接返回假值。`window.prompt` 同理，「另存为」也会失效。
+
+修法：破坏性操作改成两次点击确认——第一次把按钮改成「确认删除」并加 `is-armed`，
+8 秒内再点才执行；切换选中项或超时自动复位。重复使用的实现是
+`ui/hana-card.js` 的 `createArmedAction`。需要输入名字时用卡片内的输入行，不用 `prompt`。
+
+## 27. 旧卡片 state 会冲掉新保存的列表
+
+卡片是长期打开的，内存里的 `state.config` 可能比磁盘旧。普通保存如果直接提交整张
+自定义方案表，旧 state 会把刚保存的条目冲掉；用户看到的就是「方案自己没了」。
+
+修法：服务端按 id 合并，删除必须显式带 `removePresetId`；内置预设的本机调整同样按 id
+合并，「复原」带 `resetPresetId`。通用实现见 `lib/merge-by-id.mjs`。
+
+## 28. 流式 TTS 和流式 ASR 不是同一个门槛
+
+供应商支持 SSE / PCM16，只说明模型能流式返回；能不能进 Hana 的通话列表由宿主模型归属
+决定。Hana 1.6.20 对 `owner.kind === "app"` 的模型直接返回空流式适配器，所以自定义
+TTS 只出现在「语音合成」，不会出现在通话列表。MiMo `mimo-v2.5-tts` 实测支持
+`stream: true`、24kHz PCM16、首包约 0.65 秒，但仍不能用于通话。
+
+不要为此写补丁或伪造 `streaming`；在卡片里写清边界。详见 `docs/STREAMING-TTS.md`。

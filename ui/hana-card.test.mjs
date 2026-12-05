@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createCardKit } from "./hana-card.js";
+import { createArmedAction, createCardKit } from "./hana-card.js";
 
 /* 最小 DOM 模拟：只实现被测函数用到的部分。 */
 function fakeElement(id, textContent = "") {
@@ -11,6 +11,7 @@ function fakeElement(id, textContent = "") {
     hidden: false,
     disabled: false,
     dataset: {},
+    handlers: {},
     attributes: new Map(),
     classList: {
       add: (...names) => names.forEach((n) => classes.add(n)),
@@ -22,6 +23,12 @@ function fakeElement(id, textContent = "") {
     },
     removeAttribute(name) {
       this.attributes.delete(name);
+    },
+    addEventListener(type, handler) {
+      this.handlers[type] = handler;
+    },
+    click() {
+      this.handlers.click?.();
     },
   };
 }
@@ -158,4 +165,31 @@ test("guard 捕获同步异常，不让补丁打崩宿主", () => {
   } finally {
     console.error = original;
   }
+});
+
+test("破坏性操作两次点击才执行", () => {
+  const button = fakeElement("delete");
+  button.textContent = "删除";
+  let confirmed = 0;
+  const action = createArmedAction(button, {
+    armedLabel: "确认删除",
+    timeoutMs: 60000,
+    onConfirm: () => {
+      confirmed += 1;
+    },
+  });
+
+  button.click();
+  assert.equal(button.textContent, "确认删除");
+  assert.equal(button.dataset.armed, "1");
+  assert.equal(confirmed, 0);
+
+  button.click();
+  assert.equal(confirmed, 1);
+  assert.equal(button.textContent, "删除");
+  assert.equal(button.dataset.armed, "");
+
+  button.click();
+  action.disarm();
+  assert.equal(button.textContent, "删除");
 });
