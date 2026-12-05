@@ -11,6 +11,8 @@
 | 卡片中心种子与原生悬停 | `lib/card-center-seed.mjs` | 按宿主真实卡片 id 计算应用栈种子；静止保持锐利，悬停复刻原生 `pj` 位移与旋转 | 只处理卡片中心列表增强；不负责卡片内容与点击行为 |
 | Hana 卡片前端工具 | `ui/hana-card.js` | App 路由请求、忙碌态、横幅、格式化、事件守卫 | 不处理业务模型与具体方案 |
 | 智能补丁 | `patch/index.mjs` | 往 Hana 聊天页插入/移除脚本，按锚点定位并自检 | 只插入，不改宿主文件 |
+| 智能补丁运行时 | `patch/smart-patch.js` | 输入框旁按钮挂载、原生按钮角色识别、模式切换、`status()` 自诊断 | 只处理 composer/action button；录音、转写、请求留给 App |
+| 注入版本 | `patch/version.mjs` | 用脚本内容哈希生成 `?v=`，内容变了才换缓存 | 只生成版本字符串，不负责写文件 |
 | 补丁命令行参数 | `patch/args.mjs` | `--name value`、`--name=value`、声明式布尔开关 | 只做解析，不处理业务默认值 |
 
 ## 组件
@@ -26,6 +28,7 @@
 | 图标字段对照 | `docs/ICON-SLOTS.md` | 区分应用图标、A/B 页面图标、封面与输入栏图标 | A/B 共用 `pageIcon`，不能各设一张 |
 | App 更新安全 | `docs/APP-UPDATE-SAFETY.md` | 自带 `skills/` 锁目录、子进程生命周期、覆盖更新检查清单 | 不是打包器；它解释为什么要这样打包 |
 | 市场上架 | `docs/MARKET.md` | 官方 `extension-pack.mjs`、`.entry.json`、registry/approvals PR | 登记制，不接收源码上传 |
+| 输入框按钮补丁设计 | `docs/SMART-PATCH.md` | 角色分类、模式同步、自诊断、迁移与真机验收 | 只覆盖 composer/action button，不替代 App 业务设计 |
 | 开发后回沉 | `docs/HARVEST.md` | 每轮开发结束把经验、脚本、组件收回工具箱的检查清单 | 只收跨 App 可复用项，一次性业务留在 App |
 
 ## 脚本
@@ -37,6 +40,8 @@
 | 渲染器探测 | `tools/probe-renderer.mjs` | Hana 升级后找聊天页、卡片中心页和锚点 | 不替代业务排查 |
 | 补丁自检 | `tools/verify-inject.mjs` | 检查注入脚本和标记是否还在 | 只覆盖补丁，不覆盖 App 路由 |
 | 图标槽位检查 | `tools/check-app-icons.mjs` | 检查各槽位声明文件是否存在、是否是普通图片 | 只查声明和文件，不判断视觉质量 |
+| 补丁单文件打包 | `patch/bundle-script.mjs` | 把运行时和 App 业务脚本合成一个自包含脚本，仍只注入一行 | 只拼接源码；不替 App 做压缩或转译 |
+| 流式 ASR 协议桥 | `docs/STREAMING-ASR.md` | 把本地整段识别服务接成 Hana 可识别的 OpenAI Realtime WebSocket，进入原生流式模型列表 | 协议桥只做音频与事件转换；识别仍由 App 自己的服务负责 |
 
 ## 已证实的实现经验
 
@@ -58,6 +63,20 @@
 - 往卡片中心这类宿主列表加分组时，应用内页不等于总览页。不要在只拿到当前应用网格时重算全部导航；用稳定的成员 key 和原标签保留已有分组，回到总览后再精确映射。
 - 需要复用原生页头时，克隆宿主当前的返回按钮、图标、标题和数量节点及其类名，不要手写一套近似样式。保留 `[数据锚点]` 只用于识别，不把宿主事件监听一起复制过来。
 - 原生导航重渲染会丢自定义属性。把分组标签、成员行和原标签分开记，`live group ids` 决定保留还是还原，避免子页面把 `voice-input` 这类应用原名漏出来。
+
+### 宿主输入框按钮补丁
+
+- 输入框旁边补按钮时，最容易出的不是「挂不上」，而是「挂上了两个」：自己的按钮和宿主原生话筒同时可见。必须先识别宿主按钮，再按模式隐藏，不能只插不管。
+- 隐藏原生按钮要按角色判断：`voice / send / stop`。早期用「不是发送就隐藏」的写法，会把「停止录音」「停止生成」一起藏掉；`data-mode="recording"` 必须归为 `stop`，不是 `voice`。
+- 标签判定顺序要防版本漂移：「停止录音」先判 `stop` 再判 `voice`；宿主没换 `data-mode`、只把标签改成「发送」时，`发送` 要优先于 `data-mode="voice"`，否则发送键会被当话筒藏掉。
+- 一个可见性只能有一个真相。语音输入同时有 `enabled` 和 `buttonMode` 两个开关时，用户不知道开哪个，后端也会保留互相冲突的旧值；现在只留 `buttonMode`，旧 `enabled=false` 直接忽略。
+- 模式切换必须能被补丁实时读到：App 路由提供设置，补丁做请求去重、键缓存、窗口聚焦/页面可见时刷新和 2 秒兜底。只改卡片上的单选按钮、不通知补丁，就是「设置了但没生效」。
+- 补丁要自报状态。`status()` 的 `visibleVoiceButtons` 在 split/native 两种模式下都应为 1；`duplicate-voice`、`button-missing`、`settings-error`、`settings-stale` 能让双话筒和失效在控制台直接暴露，不用等用户截图。
+- 注入脚本版本用内容哈希，不再手写 `VERSION = "9"`。改了脚本忘记 +1 时，浏览器会继续吃旧缓存，表现就是「补丁没生效」。
+- 通用运行时和 App 业务脚本分层维护，部署前用 `patch/bundle-script.mjs` 合成一个文件。注入器仍然只插一行 `<script>`，不引入多脚本时序问题。
+- 同一状态内会变化的按钮内容（录音计时、实时字数）不要由 `ensure()` 重绘；只在 `data-state` 变化时重写 `innerHTML`，否则定时兜底会把计时打回模板值。
+- Hana 的“流式语音识别”列表按 `protocolId` 算 `streaming`，不认模型名。`openai-audio-transcriptions` 和 `volcengine-bigasr-transcription` 都是批处理；要进流式列表，新增 `openai-realtime-transcription` 模型并实现对应 WebSocket。
+- 真机验收至少查五件事：空输入一个话筒、输入文字出现发送、切原生只剩宿主按钮、切回恢复一个话筒、录音中停止键不被误藏。
 
 ### 叠卡与边缘
 

@@ -14,6 +14,9 @@
 | 组件 | 用途 |
 | --- | --- |
 | `patch/` | 智能补丁：按锚点找到聊天页，注入/移除扩展脚本，幂等且可校验 |
+| `patch/smart-patch.js` | 浏览器运行时：输入框旁挂按钮、识别并隐藏原生话筒、模式同步、双话筒诊断 |
+| `patch/bundle-script.mjs` | 把运行时和 App 业务脚本合成一个自包含脚本，仍只注入一行 |
+| `patch/version.mjs` | 用脚本内容哈希生成 `?v=`，改脚本不用再手改版本号 |
 | `patch/args.mjs` | 共用命令行参数解析：值参数、`--name=value`、声明式布尔开关 |
 | `ui/hana-card.css` | 管理卡片共用样式：外壳、顶部、区块、开关、字段、按钮 |
 | `ui/hana-card.js` | 管理卡片共用工具：路由请求、忙碌态、横幅提示、格式化 |
@@ -29,6 +32,7 @@
 | `tools/check-app-icons.mjs` | 检查应用图标、A/B 页面图标、封面与输入栏图标的文件是否存在 |
 | `tools/pack-app.mjs` | 打安装包，排除审计/测试产物，可先 `--list --json` 预检，拒绝覆盖已发布包 |
 | `docs/DEV-NOTES.md` | 开发经验：白屏根因、隔离、发布纪律、排查顺序 |
+| `docs/SMART-PATCH.md` | 输入框按钮补丁的设计、角色判断、模式同步、诊断与迁移清单 |
 | `docs/REUSABLE-PARTS.md` | 复用地图：库、组件、脚本、已验证经验与边界 |
 | `docs/LAYOUT-MODEL.md` | Hana 区域坐标、A1/B1、无限画板与三种推荐承载形式 |
 | `docs/ICON-SLOTS.md` | 应用图标、A/B 页面图标、封面与输入栏图标各自的清单字段 |
@@ -78,9 +82,32 @@ node patch/inject-script.mjs \
   --source patch/my-ui.js \
   --script-name my-app-ui.js \
   --marker data-hana-my-app-ui \
-  --version 1 \
+  --version auto \
   --state ~/.hanako/app-data/my-app/patch.json
 ```
+
+**往输入框旁边挂按钮**：
+
+```js
+const patch = HanaSmartPatch.create({
+  id: "my-app",
+  settings: {
+    initialValue: { mode: "split" },
+    load: () => api("/settings"),
+    normalize: (raw) => ({ mode: raw?.buttonMode === "native" ? "native" : "split" }),
+  },
+  button: {
+    labels: { idle: "语音输入", recording: "停止录音" },
+    visible: (settings) => settings.mode !== "native",
+    onClick: (button) => startRecording(button),
+  },
+  native: { hideWhen: (settings) => settings.mode === "split" },
+});
+patch.start();
+```
+
+运行时与业务脚本分开维护，部署前用 `patch/bundle-script.mjs` 合成一个文件；
+完整说明见 [`docs/SMART-PATCH.md`](docs/SMART-PATCH.md)。
 
 **装完之后自检**：
 
@@ -125,6 +152,12 @@ node tools/check-app-icons.mjs --app ~/.hanako/apps/my-app
 
 **多扩展彻底隔离。** 注入标记、脚本名、状态文件、端口各用各的，
 同一台 Hana 装几个扩展也不会互相踩。
+
+**按角色隐藏，不按位置。** 宿主按钮先分成 `voice / send / stop`，只隐藏 `voice`；
+“停止录音”“停止生成”和发送键永远不能被当成话筒藏掉。
+
+**一个可见性一个真相。** 同一件事只留一个设置项；两个开关控制同一个结果显示，
+用户不知道开哪个，代码也会互相覆盖。
 
 **发布不覆盖。** 已存在的同名包就是线上资产，重发请升版本号。
 

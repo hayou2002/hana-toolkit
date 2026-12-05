@@ -7,7 +7,9 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const libraryRoot = path.resolve(here, "..", "..");
 const workspaceRoot = path.resolve(libraryRoot, "..", "..");
-const source = fs.readFileSync(path.join(libraryRoot, "patch", "index.mjs"), "utf8");
+const source = fs
+  .readFileSync(path.join(libraryRoot, "patch", "index.mjs"), "utf8")
+  .replace(/\r\n/g, "\n");
 
 /**
  * App 安装后只有自己的目录，所以组件要复制一份进各 App。
@@ -27,7 +29,7 @@ test("各 App 的 hana-patch 副本与组件库源码一致", (t) => {
 
   for (const appId of apps) {
     const copy = path.join(workspaceRoot, "projects", appId, "repo", "patch", "hana-patch.mjs");
-    const text = fs.readFileSync(copy, "utf8");
+    const text = fs.readFileSync(copy, "utf8").replace(/\r\n/g, "\n");
     assert.ok(
       text.includes(source.trim()),
       `${appId} 的 hana-patch.mjs 与 toast/HANA/patch/index.mjs 不一致，请跑 sync-hana-patch.mjs`,

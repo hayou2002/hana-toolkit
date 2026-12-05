@@ -6,7 +6,7 @@
  *
  * 用法：
  *   node inject-script.mjs --app <app-dir> --source <相对 app 的脚本路径> \
- *     --script-name <注入后的文件名> --marker <data-*> --version <n> \
+ *     --script-name <注入后的文件名> --marker <data-*> [--version <n|auto>] \
  *     [--home <hana-home>] [--state <json>] [--entry main,pad] [--remove]
  *
  * 结束时向 stdout 打印一行 `PATCH_RESULT {...}`；失败时退出码 1。
@@ -16,6 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { applyInjection, removeInjection, resolveHanaHome } from "./index.mjs";
 import { parseArgs } from "./args.mjs";
+import { resolveVersion } from "./version.mjs";
 
 function emit(result) {
   process.stdout.write(`PATCH_RESULT ${JSON.stringify(result)}\n`);
@@ -46,7 +47,7 @@ function main() {
   const sourceRel = args.source || "";
   const scriptName = args["script-name"] || "";
   const marker = args.marker || "";
-  const version = args.version || "1";
+  const versionArg = args.version || "auto";
   if (!appDir || !scriptName || !marker) {
     fail("用法: node inject-script.mjs --app <dir> --script-name <name> --marker <data-*> [--source <rel>]");
   }
@@ -64,13 +65,13 @@ function main() {
       const result = removeInjection({ hanaHome, scriptName, marker, entryPrefixes });
       writeState(args.state, {
         installed: false,
-        version,
+        version: versionArg,
         at: new Date().toISOString(),
       });
       emit({
         ok: true,
         installed: false,
-        version,
+        version: versionArg,
         changed: result.changed,
         renderers: result.renderers,
         detail: result.changed
@@ -83,6 +84,13 @@ function main() {
     const sourceFile = sourceRel
       ? path.resolve(appDir, sourceRel)
       : path.join(appDir, scriptName);
+    let source = "";
+    try {
+      source = fs.readFileSync(sourceFile, "utf8");
+    } catch {
+      fail(`补丁脚本不存在：${sourceFile}`);
+    }
+    const version = resolveVersion(versionArg, source);
     const result = applyInjection({
       hanaHome,
       appDir,

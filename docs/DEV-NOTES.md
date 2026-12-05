@@ -159,6 +159,69 @@ node tools/pack-app.mjs --app <app-dir> --list --json
 
 App 仓库本身也不要放测试和审计脚本。开发脚本留在工作区，仓库只保留运行内容和门面资料。
 
+## 14. 一个可见性只能有一个真相
+
+**现象**：卡片上同时有「启用原生话筒」和「按钮模式」，用户不知道开哪个；切换模式也不生效。
+
+**根因**：两个开关都能改变「显示哪个话筒」，后端还保存了旧的 `enabled=false`。补丁只读其中一个，
+另一个继续影响原生按钮，组合状态互相打架。
+
+**修法**：只保留 `buttonMode`（本应用 / Hana 原生）。后端 `normalizeSettings` 不再返回 `enabled`；
+旧存储里的 `enabled=false` 直接忽略，缺失值按启用处理。卡片在原生模式下隐藏「边说边写 / 插入位置 /
+识别语言」，因为这些设置只影响本应用按钮。
+
+**验证**：`/settings` 返回体不再含 `enabled`；两种模式来回切换，卡片和按钮同步变化。
+
+## 15. 隐藏宿主按钮要按角色，不能按「不是发送」
+
+**现象**：隐藏原生话筒后，生成中的「停止」或录音中的「停止录音」也一起消失。
+
+**根因**：CSS 用 `:not([data-mode="send"])` 一刀切，`data-mode="recording"` 和 `stop` 都被当成话筒。
+
+**修法**：运行时把宿主按钮分成 `voice / send / stop / self / other`。只有 `voice` 角色允许在 split
+模式下隐藏；`recording` 归为 `stop`；标签「停止录音」先判 `stop`，再判 `voice`。宿主没换
+`data-mode`、只把标签改成「发送」时，`发送` 优先于 `data-mode="voice"`。
+
+**验证**：`data-mode="recording"` 的按钮在 split 模式下仍可见；`data-mode="voice"` + `aria-label="发送"`
+分类为 `send`。
+
+## 16. 补丁要自报状态，不能静默失效
+
+**现象**：界面上出现两个话筒，但控制台没有任何错误；用户只能截图反馈。
+
+**根因**：补丁只负责插按钮，没有检查「现在有几个话筒可见」「原生按钮有没有被标记」。
+
+**修法**：`smart-patch.status()` 返回 `visibleVoiceButtons`、原生按钮角色和显示状态、`warnings`。
+`duplicate-voice` 表示双话筒；`button-missing` 表示按钮被 React 冲掉且没补上；`settings-error`
+表示设置读取失败；`settings-stale` 表示超过 4 个轮询周期没成功读取。告警集合变化时打一条
+`console.warn`，恢复后打一条 `console.info`。
+
+**验证**：故意关掉原生隐藏，`status()` 报 `duplicate-voice`；删掉按钮后 `status()` 报
+`button-missing`；设置接口抛错时报 `settings-error`，但按钮仍可用。
+
+## 17. 注入版本用内容哈希，不靠手改
+
+**现象**：改了注入脚本，浏览器还在用旧文件；查半天才发现 `VERSION` 忘了 +1。
+
+**根因**：`?v=` 是人工维护的，复制脚本、改注释、换文件都可能忘记同步。
+
+**修法**：`patch/version.mjs` 用 SHA-256 前 12 位做默认版本；`inject-script.mjs` 默认
+`--version auto`。内容不变就不换 URL，内容一变自动换版本。需要固定版本时仍可显式传 `--version 9`。
+
+**验证**：同内容两次注入版本相同；改一个字符后版本变化；显式版本保持原样。
+
+## 18. 模式切换必须让补丁实时读到
+
+**现象**：卡片上切到「原生单按钮」，输入框旁边还是自己的话筒，或者两个都在。
+
+**根因**：卡片只保存了设置，补丁从未读取；或者只在启动时读一次，之后不再刷新。
+
+**修法**：补丁从 App 路由读设置，做并发去重和键缓存；窗口聚焦、页面重新可见时立即刷新，
+2 秒兜底轮询。设置没变就不重复应用，变了就更新 `html[data-hana-smart-*-button-visible]` 和
+`html[data-hana-smart-*-native-hidden]`，再由 CSS 切换。
+
+**验证**：点「应用设置」后最多 2 秒按钮切换；切到原生再切回，`visibleVoiceButtons` 始终为 1。
+
 ## 14. 公开版本与门面
 
 - 首个公开版本从 `0.0.1` 开始；清单、包清单、页面资源版本号、Release tag 和 zip 文件名统一。
@@ -290,3 +353,33 @@ DPR 下的卡面和圆角边缘发虚；保留整数像素位移，hover 时再�
 `registry.json` 就从 108 条涨到 143 条，旧分支上的 PR 直接变成
 `mergeable_state: dirty`。正确做法是每次都 `git fetch upstream main`，在最新
 `registry.json` / `approvals.json` 末尾重放自己的两条记录，再推同一个分支。
+
+## 24. 同状态重绘会打回录音计时
+
+语音输入录音时按钮显示 `0:00`，原因是 smart-patch 每次 `ensure()` 都重写
+`innerHTML`。`recording` 状态没变，但计时文字每秒都在变，2 秒兜底刷新会把
+`0:03` 重置成模板里的 `0:00`。
+
+修复原则：运行时只在 `data-state` 真正变化时重写按钮内容；同一个状态内的
+动态文本由业务脚本自己更新。真机用 CDP 直接读按钮：录音 3.5 秒后
+`state=recording`、文本应包含 `0:03`。
+
+## 25. 流式模型列表不认模型名，只认 protocolId
+
+豆包 provider 里模型名写着“免费流式”，但 `protocolId` 是
+`volcengine-bigasr-transcription`，Hana 计算出的 `streaming` 是 `false`，
+所以不会出现在“流式语音识别”下拉框。
+
+验证方法：调用
+`GET /api/speech-recognition/providers`，看目标模型的 `streaming` 字段。
+本机实测：
+
+- `volcengine-bigasr-transcription` → false
+- `openai-audio-transcriptions` → false
+- `openai-realtime-transcription` → true
+- `volcengine-sauc-streaming` → true
+
+正确拆法是保留批处理模型，再新增一个 `openai-realtime-transcription` 模型；
+本地服务实现 `/v1/realtime?intent=transcription`，把 24kHz PCM 重采样到
+16kHz 后转给豆包 `/stream`。流式下拉框出现不代表链路通，必须再用真实
+WebSocket 探针检查 `session.updated → completed`。
