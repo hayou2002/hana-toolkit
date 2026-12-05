@@ -29,8 +29,8 @@
 | 图标字段对照 | `docs/ICON-SLOTS.md` | 区分应用图标、A/B 页面图标、封面与输入栏图标 | A/B 共用 `pageIcon`，不能各设一张 |
 | App 更新安全 | `docs/APP-UPDATE-SAFETY.md` | 自带 `skills/` 锁目录、子进程生命周期、覆盖更新检查清单 | 不是打包器；它解释为什么要这样打包 |
 | 市场上架 | `docs/MARKET.md` | 官方 `extension-pack.mjs`、`.entry.json`、registry/approvals PR | 登记制，不接收源码上传 |
-| 流式 TTS 边界 | `docs/STREAMING-TTS.md` | 区分「供应商支持流式」与「Hana 通话列表可用」；App 模型不会进通话流式列表 | 不是协议桥；只说明宿主过滤与产品表述边界 |
 | 输入框按钮补丁设计 | `docs/SMART-PATCH.md` | 角色分类、模式同步、自诊断、迁移与真机验收 | 只覆盖 composer/action button，不替代 App 业务设计 |
+| 流式 TTS 边界 | `docs/STREAMING-TTS.md` | 区分「供应商支持流式」与「Hana 通话列表可用」；App 模型不会进通话流式列表 | 不是协议桥；只说明宿主过滤与产品表述边界 |
 | 开发后回沉 | `docs/HARVEST.md` | 每轮开发结束把经验、脚本、组件收回工具箱的检查清单 | 只收跨 App 可复用项，一次性业务留在 App |
 
 ## 脚本
