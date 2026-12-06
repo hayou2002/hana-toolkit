@@ -32,7 +32,7 @@ test("各 App 的 hana-patch 副本与组件库源码一致", (t) => {
     const text = fs.readFileSync(copy, "utf8").replace(/\r\n/g, "\n");
     assert.ok(
       text.includes(source.trim()),
-      `${appId} 的 hana-patch.mjs 与 toast/HANA/patch/index.mjs 不一致，请跑 sync-hana-patch.mjs`,
+      `${appId} 的 hana-patch.mjs 与 vendor/hana-toolkit/patch/index.mjs 不一致，请跑 sync-hana-patch.mjs`,
     );
   }
 });

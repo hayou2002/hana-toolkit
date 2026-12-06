@@ -2,6 +2,16 @@
 
 来自语音输入、语音朗读两个扩展的实战教训，按踩坑频率排序。
 
+## 索引
+
+这篇按时序记录原始踩坑；按领域整理的入口在：
+
+- 上游跟随 → `docs/UPSTREAM-SYNC.md`
+- 运行与数据 → `docs/RUNTIME-NOTES.md`
+- 界面与交互 → `docs/UI-NOTES.md`
+- 补丁与宿主 → `docs/SMART-PATCH.md`、`docs/STREAMING-ASR.md`、`docs/STREAMING-TTS.md`
+- 打包与发布 → `docs/APP-UPDATE-SAFETY.md`、`docs/MARKET.md`
+
 ## 1. 补丁只插入，不改宿主代码
 
 **错误做法**：在 `CardShell-*.js`、`PlanModeButton-*.js` 里改变量名、插 React 节点。
@@ -409,3 +419,81 @@ TTS 只出现在「语音合成」，不会出现在通话列表。MiMo `mimo-v2
 `stream: true`、24kHz PCM16、首包约 0.65 秒，但仍不能用于通话。
 
 不要为此写补丁或伪造 `streaming`；在卡片里写清边界。详见 `docs/STREAMING-TTS.md`。
+
+## 29. 移植外部项目要把「跟随上游」一起交付
+
+移植一个外部项目时，只抄当天的人格和规则，第二次上游更新就会退回手工。
+正确做法是同时交付四件事：首次适配基线、检查更新路由、自动覆盖 + 重放、
+升级 SOP。内容层自动，机制层只标人工，App 代码改动单独发版。
+
+三层边界和验收清单见 `docs/UPSTREAM-SYNC.md`，通用逻辑在
+`lib/upstream-sync.mjs`。不要把「检查更新」做成只读展示：按钮必须有请求、
+有忙碌态、有结果。
+
+## 30. App 安装目录不要写运行数据
+
+开发时直接改 `~/.hanako/apps/<id>` 看起来很方便，但打包安装后这个目录属于
+App 本体，升级会整体覆盖；Windows 下还可能有目录锁。上游同步生成的新底板、
+缓存、备份都应写到 `<app-data>`。
+
+加载顺序做「安装目录基线 + 数据目录覆盖层」：覆盖层存在就优先，删除覆盖层
+就退回安装包里的中文基线。这样既能回退，也不会让用户数据绑死在某个安装版本。
+
+## 31. GitHub 匿名接口会限流，检查更新要有退路
+
+Release API 和 commit API 都可能返回 403。只写 API 一条路时，用户点检查更新
+会直接失败。退路是：Release 页 `releases/latest` 的 302 `Location`，以及
+`commits/main.atom` 里的 `Commit/<sha>`。
+
+实现见 `lib/upstream-sync.mjs` 的 `checkGithubUpstream()`。请求要带
+`User-Agent`，超时要能中断，不要把 token 写进前端。
+
+## 32. 行尾不同会让上游永远「有更新」
+
+上游文件是 `LF`，Windows 检出或编辑器保存成 `CRLF` 后，直接哈希会得到不同结果，
+面板每次都报变更。哈希与行级 diff 前先统一 `CRLF` / `CR` 为 `LF`，并去掉行尾
+空格；这样同一版本重复检查才能稳定得到 `changedRules=0`。
+
+## 33. 标记段重放要「先删旧、再写新」
+
+自动更新角色提示词时，正确顺序是：定位并删除旧的 `begin/end` 段，保留标记外
+原文，再追加新段。反过来先追加再删旧，容易留下两段，角色越用越长。
+
+写入方式必须记在标记里（`mode=overlay|replace`）。只按「有没有原文」推断，
+下一次重放可能把用户明确选择的覆盖模式改回追加。旧标记没有 `mode` 时推断一次，
+并把结果写回新标记。通用实现见 `lib/upstream-sync.mjs`。
+
+## 34. 卡片滚动条要短、无感、自动隐藏
+
+常驻细滚动条会一直占着右侧一条灰线。做法是固定 4px，静止时 thumb 透明，
+滚动时给根节点加 `.is-scrolling`，停止滚动约 700ms 后移除。样式与脚本分别是
+`ui/quiet-scrollbar.css` 和 `ui/quiet-scrollbar.js`。
+
+滚动事件不冒泡，监听时要 `capture: true`；否则容器内滚动不会触发根节点的类名切换。
+
+## 35. 本机 Hana 服务发现要按顺序试，不要把 EPERM 当「没启动」
+
+App 需要调本机 REST 时，先读宿主注入的 launch 配置，再依次试环境变量、
+App 数据目录上两级、`~/.hanako`。读取 `server-info.json` 报
+`ERR_ACCESS_DENIED` / `EPERM` 时，说明进程权限或沙箱拒绝，不等于 Hana 没启动；
+提示用户重启 Hana 或重装 App，比只报「找不到文件」可执行。
+
+不要把 `server-info.json` 的端口和 token 打进日志、错误消息或卡片界面。
+
+## 36. 持久化分组不要按「当前 DOM」裁剪成员
+
+卡片中心是逐张挂载的。如果在每次渲染后都用「当前网格里的卡片」作为有效集合去裁剪
+分组成员，重绘中途就会被判为失效；成员删到不足两个时整组消失，紧接着的保存又把这份
+残缺状态写回 localStorage 和 `groups.json`，一次刷新就永久损坏。
+
+四条约束：
+
+- 裁剪要等渲染稳定：同一 owner 连续两次达到历史最大卡片数，且距首次观察超过数秒；
+  卡片数低于历史峰值时一律不裁剪（可能只是没加载完）。
+- 首次拉取不要把本地缓存整表推给服务端：按 id 合并，同 id 取 `updatedAt` 较新的一份，
+  只有本地确实更新时才回推。
+- 写入带 `baseVersion`：服务端版本不一致返回 `409` 并回传当前快照，前端合并后重试。
+- 写前备份 `<file>.bak`，并拒绝用空列表覆盖非空数据（显式 `allowEmpty` 才允许清空）。
+
+`lib/merge-by-id.mjs` 解决的是「旧 state 整表覆盖」；这里再叠加时间戳取舍与渲染门。
+参考实现：`hana-card-groups` 0.0.4 的 `lib/groups-store.mjs`。

@@ -249,7 +249,7 @@ patch.start();
 ## 验收
 
 ```bash
-cd toast/HANA
+cd vendor/hana-toolkit
 npm test
 ```
 

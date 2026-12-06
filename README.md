@@ -28,6 +28,8 @@
 | `lib/json-worker-client.mjs` | 复用 JSON Lines 子进程，按 id 分发并发请求 |
 | `lib/json-worker-host.mjs` | 子进程侧 JSON 行协议与错误响应 |
 | `lib/merge-by-id.mjs` | 旧 state 按 id 合并列表，删除必须显式传 `removeId` |
+| `lib/upstream-sync.mjs` | 跟随上游：版本检查、快照、标记段覆盖/追加与 diff |
+| `lib/state-cache.mjs` | 卡片首屏文件态缓存，原子写入，坏文件返回 `null` |
 | `tools/verify-inject.mjs` | 检查注入是否还在，Hana 升级后第一个跑它 |
 | `tools/probe-renderer.mjs` | 探测渲染器版本、聊天页、卡片中心入口与可用锚点 |
 | `tools/check-app-icons.mjs` | 检查应用图标、A/B 页面图标、封面与输入栏图标的文件是否存在 |
@@ -36,6 +38,9 @@
 | `docs/SMART-PATCH.md` | 输入框按钮补丁的设计、角色判断、模式同步、诊断与迁移清单 |
 | `docs/STREAMING-TTS.md` | 流式 TTS 边界：供应商支持流式 ≠ Hana 通话列表可用 |
 | `docs/REUSABLE-PARTS.md` | 复用地图：库、组件、脚本、已验证经验与边界 |
+| `docs/UPSTREAM-SYNC.md` | 移植外部项目后的内容自动更新、机制人工适配与 PTC/codemode 转换 |
+| `docs/RUNTIME-NOTES.md` | 安装目录只读、状态缓存、服务发现与 `codemode` / `tool_call_mode` |
+| `docs/UI-NOTES.md` | E 区窄面板、细滚动条、按钮顺序与破坏性操作 |
 | `docs/LAYOUT-MODEL.md` | Hana 区域坐标、A1/B1、无限画板与三种推荐承载形式 |
 | `docs/ICON-SLOTS.md` | 应用图标、A/B 页面图标、封面与输入栏图标各自的清单字段 |
 | `docs/APP-UPDATE-SAFETY.md` | 目录锁、技能分发、子进程生命周期与覆盖更新检查 |

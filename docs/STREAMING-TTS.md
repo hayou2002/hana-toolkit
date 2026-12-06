@@ -1,45 +1,59 @@
-# 流式 TTS：App 能做什么，不能做什么
+# 流式 TTS：App 现在能进电话列表（需宿主补丁）
 
-来自语音朗读 0.0.3 的实测（Hana 1.6.20）。
+实测版本：语音朗读 `0.0.3.1` + Hana `1.6.22-beta`（2026-12-05）。
 
 ## 结论
 
-自定义 App 的 TTS 方案可以出现在「语音合成」列表，但**不会进入通话/闲聊的流式朗读列表**。
-这不是 manifest 字段或模型命名的问题，而是宿主按模型归属过滤：
+自定义 App 的 TTS 模型**可以**出现在「助手 → 和助手聊天 → 电话 → 流式声音」列表里，
+前提是 App 和宿主两侧都满足条件：
 
-- `owner.kind === "app"` 的模型在 `_resolveNonAppStreamingAdapterForModel` 直接返回 `null`；
-- 通话流式只接受宿主内置的流式适配器；
-- 给自定义方案加 `streaming: true`、换 `protocolId` 或写补丁硬塞，都不会改变这个判定。
+1. App 注册 media adapter 时声明 `types: ["speech"]` 和
+   `speech: { supportsStreaming: true }`；
+2. 宿主把 `speech` 字段透传到 App 适配器描述符；
+3. 宿主允许没有 `synthesizeStream`、但声明了 `speech.supportsStreaming` 且实现
+   `submit` 的适配器走「生成整段音频后再分块」的回退。
 
-所以产品上要诚实：自定义 TTS 在 App 设置页标成「语音合成」，不要承诺它能用于通话。
+语音朗读 `0.0.3.1` 已满足第 1 条；Hana `1.6.22-beta` 需要应用宿主补丁才能满足第 2、3 条。
 
-## MiMo 实测
+## 宿主补丁做了什么
 
-`mimo-v2.5-tts` 本身支持流式：
+补丁文件：`projects/voice-reader/outputs/host-patch/`。
 
-```json
-{ "stream": true, "audio": { "format": "pcm16" } }
-```
+- 在 `app-host-entry.js` 的 `APP_MEDIA_ADAPTER_DESCRIPTOR_FIELDS` 中加入 `"speech"`；
+- 在运行时适配器描述字段列表中加入 `"speech"`；
+- `synthesizeSpeechStream` 增加 submit 回退：
+  - 没有 `synthesizeStream` 时，若 `speech.supportsStreaming === true` 且有 `submit`，
+    调用 `submit` 生成音频文件；
+  - 按 64KB 分块发出 `start / audio / done` 事件；
+  - WAV 的 `sampleRate` 从文件头读取，读不到才退回 24kHz；
+- 试听接口不再写死 `format: "mp3"`，改用
+  `preferFormats: ["mp3", "wav", "pcm", "ogg"]`，避免只支持 WAV 的模型（如 MiMo）试听失败。
 
-- SSE 分片返回，24kHz PCM16；
-- 首包约 650–690ms；
-- 一次约 20–22 个音频分片。
+补丁写入的是 Hana 安装目录里的 `bundle/index.js` 和 `app-host-entry.js`，不是 App 目录。
+Hana 升级会覆盖这两个文件，升级后需要对新版本目录重新执行补丁脚本；脚本会自动备份
+并按版本记录 hash。
 
-也就是说「模型支持流式」不等于「Hana 通话列表能用」。前者由供应商决定，后者由宿主
-的模型归属和适配器注册决定，两层要分开判断。
+## 实测结果
 
-## 设计建议
+- `GET /api/media/speech/providers` 中 `voice-reader` 的两个模型均为
+  `adapterAvailable=true`、`streaming=true`；
+- `POST /api/media/speech/preview`：
+  - `seed-tts-2.0-standard`（内置豆包）→ `200 audio/mpeg`；
+  - `sch_mx0n3s5wroqs`（MiMo）短句和长句 → `200 audio/wav`；
+- 日志确认 `plugin "voice-reader" v0.0.3.1 loaded`。
 
-| 目标 | 做法 |
-| --- | --- |
-| App 内播放自定义 TTS | 正常注册 `speechGeneration` 模型，走「语音合成」 |
-| 让用户知道不能通话 | 卡片里直接写边界，不把模型伪装成可通话 |
-| 真要做通话流式 | 使用宿主内置适配器，或等待宿主开放 App 级流式注册 |
-| 只想降低首包延迟 | 分段合成、首段更短、边播边合成，不必强上通话通道 |
+## 边界
 
-## 验证方式
+submit 回退是**伪流式**：先完整合成，再分块发送。首段音频延迟等于整段合成时间；
+只有适配器自己实现 `synthesizeStream` 才是真正的边生成边播放。
 
-1. 在 Hana「语音合成」列表确认自定义方案出现；
-2. 在通话/闲聊的语音模型列表确认它不出现；
-3. 直接请求供应商 SSE，确认首包、格式和分片数；
-4. 不把「供应商支持流式」写成「Hana 通话可用」。
+MiMo 本身支持 PCM 流式返回，但语音朗读当前没有实现 `synthesizeStream`，所以电话通道
+走的是文件回退。若以后要降低首包延迟，应在 App 适配器里补真正的 `synthesizeStream`。
+
+## 回滚
+
+- 宿主：把备份文件覆盖回 `bundle/index.js`，重启 Hana；
+- App：恢复 `~/.hanako\apps\voice-reader\` 的备份目录，或重新安装旧版 zip。
+
+补丁记录（原始 hash、补丁后 hash、备份路径）在
+`projects/voice-reader/outputs/host-patch/patch-record.json`。

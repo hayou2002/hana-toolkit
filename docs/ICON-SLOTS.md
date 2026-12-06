@@ -32,7 +32,7 @@ A 区顶部页签和 B 区页面入口共用 `pageIcon`，没有第二个字段�
 ## 发布前检查
 
 ```bash
-node toast/HANA/tools/check-app-icons.mjs --app <app-dir>
+node vendor/hana-toolkit/tools/check-app-icons.mjs --app <app-dir>
 ```
 
 脚本会逐项检查字段声明的文件是否存在、是否是普通文件，并输出缺失的槽位。

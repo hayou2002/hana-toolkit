@@ -52,7 +52,7 @@
 ## 5. 测试
 
 ```bash
-cd toast/HANA
+cd vendor/hana-toolkit
 npm test
 ```
 
@@ -92,9 +92,9 @@ npm test
 ## 8. 提交与回读
 
 ```bash
-git -C toast/HANA status --short
 git -C <wf-hana-app> status --short
-git -C toast/HANA push origin main
+git -C <wf-hana-app> status --short
+git -C <wf-hana-app> push origin main
 git -C <wf-hana-app> push origin main
 ```
 
